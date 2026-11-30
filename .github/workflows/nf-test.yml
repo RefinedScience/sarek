@@ -86,7 +86,12 @@ jobs:
         # Only the docker profile runs in this fork, regardless of the target branch
         profile: [docker]
         # PRs: pinned version only. Release/manual dispatch: also latest-everything.
-        NXF_VER: ${{ fromJson(github.event_name == 'pull_request' && '["25.10.4"]' || '["25.10.4","latest-everything"]') }}
+        # (nf-core lint needs a literal list here, so latest-everything is excluded on PRs instead)
+        NXF_VER:
+          - "25.10.4"
+          - "latest-everything"
+        exclude:
+          - NXF_VER: ${{ github.event_name == 'pull_request' && 'latest-everything' || 'none' }}
     env:
       NXF_ANSI_LOG: false
       TOTAL_SHARDS: ${{ needs.nf-test-changes.outputs.total_shards }}
