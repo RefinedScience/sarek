@@ -1,4 +1,5 @@
 lint:
+  version_consistency: false # numeric-only; replaced by .github/scripts/check_version_consistency.py (RS versions like 3.11.0.RS1)
   files_exist:
     - .github/workflows/awsfulltest.yml
     - .github/workflows/awstest.yml

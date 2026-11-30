@@ -7,6 +7,18 @@ on:
       - "**/*.md"
       - "**/*.png"
       - "**/*.svg"
+      - ".github/scripts/**"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/workflows/linting.yml"
+      - ".github/workflows/version-consistency.yml"
+      - ".github/workflows/template-version-comment.yml"
+      - ".nf-core.yml"
+      - "ro-crate-metadata.json"
+      - ".pre-commit-config.yaml"
+      - ".prettier*"
+      - ".editorconfig"
+      - "CITATION*"
+      - "LICENSE"
   release:
     types: [published]
   workflow_dispatch:
@@ -73,9 +85,8 @@ jobs:
         shard: ${{ fromJson(needs.nf-test-changes.outputs.shard) }}
         # Only the docker profile runs in this fork, regardless of the target branch
         profile: [docker]
-        NXF_VER:
-          - "25.10.4"
-          - "latest-everything"
+        # PRs: pinned version only. Release/manual dispatch: also latest-everything.
+        NXF_VER: ${{ fromJson(github.event_name == 'pull_request' && '["25.10.4"]' || '["25.10.4","latest-everything"]') }}
     env:
       NXF_ANSI_LOG: false
       TOTAL_SHARDS: ${{ needs.nf-test-changes.outputs.total_shards }}

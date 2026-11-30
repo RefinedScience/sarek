@@ -1,0 +1,25 @@
+name: Version consistency
+# Replaces the nf-core `version_consistency` lint test, which rejects RS versions (e.g. 3.11.0.RS1).
+# Kept in its own workflow because linting.yml is under `files_unchanged` in .nf-core.yml.
+on:
+  pull_request:
+    paths:
+      - "nextflow.config"
+      - ".nf-core.yml"
+      - "ro-crate-metadata.json"
+      - "CHANGELOG.md"
+      - ".github/scripts/check_version_consistency.py"
+      - ".github/workflows/version-consistency.yml"
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  version-consistency:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Check versions match (and the release tag, on release)
+        run: python3 .github/scripts/check_version_consistency.py --dir "${GITHUB_WORKSPACE}" ${{ github.event_name == 'release' && '--use-github-ref' || '' }}

@@ -1,12 +1,23 @@
 name: Run nf-test with Sentieon
 on:
   pull_request:
-    paths-ignore:
-      - "docs/**"
-      - "**/meta.yml"
-      - "**/*.md"
-      - "**/*.png"
-      - "**/*.svg"
+    paths:
+      # shared code that can affect every tool
+      - "main.nf"
+      - "workflows/**"
+      - "nextflow.config"
+      - "nextflow_schema.json"
+      - "nf-test.config"
+      - "conf/test.config"
+      - "assets/schema_input.json"
+      - "bin/**"
+      - "tests/**"
+      - ".github/actions/**"
+      # sentieon-specific code
+      - "modules/**/sentieon/**"
+      - "subworkflows/**/*sentieon*/**"
+      - "conf/modules/*sentieon*"
+      - ".github/workflows/nf-test-sentieon.yml"
   release:
     types: [published]
   workflow_dispatch:

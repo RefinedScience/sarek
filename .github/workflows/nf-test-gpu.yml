@@ -1,12 +1,23 @@
 name: Run nf-test on GPU
 on:
   pull_request:
-    paths-ignore:
-      - "docs/**"
-      - "**/meta.yml"
-      - "**/*.md"
-      - "**/*.png"
-      - "**/*.svg"
+    paths:
+      # shared code that can affect every tool
+      - "main.nf"
+      - "workflows/**"
+      - "nextflow.config"
+      - "nextflow_schema.json"
+      - "nf-test.config"
+      - "conf/test.config"
+      - "assets/schema_input.json"
+      - "bin/**"
+      - "tests/**"
+      - ".github/actions/**"
+      # gpu / parabricks-specific code
+      - "modules/**/parabricks/**"
+      - "subworkflows/**/*parabricks*/**"
+      - "conf/modules/*parabricks*"
+      - ".github/workflows/nf-test-gpu.yml"
   release:
     types: [published]
   workflow_dispatch:
