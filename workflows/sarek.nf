@@ -78,6 +78,7 @@ workflow SAREK {
     bcftools_header_lines
     cf_chrom_len
     chr_files
+    cnvkit_baits
     cnvkit_reference
     dbsnp
     dbsnp_tbi
@@ -94,6 +95,7 @@ workflow SAREK {
     intervals_bed_gz_tbi_and_num_intervals
     intervals_bed_gz_tbi_combined
     intervals_for_preprocessing
+    mutect2_intervals_and_num_intervals
     known_indels_vqsr
     known_sites_indels
     known_sites_indels_tbi
@@ -212,7 +214,8 @@ workflow SAREK {
                 index_alignment,
                 intervals_bed_combined,
                 known_sites_indels,
-                channel.value("cram"),
+                known_sites_indels_tbi,
+                skip_tools.split(',').contains('baserecalibrator'),
                 params.save_mapped,
                 params.save_output_as_bam,
                 params.outdir,
@@ -265,7 +268,7 @@ workflow SAREK {
     CRAM_SAMPLEQC(
         cram_variant_calling,
         ngscheckmate_bed,
-        fasta.combine(fasta_fai).map { meta_fasta_, fasta_file , _meta_fai, fai -> [meta_fasta_, fasta_file, fai] }.collect(),
+        fasta.combine(fasta_fai).map { meta_fasta_, fasta_file, _meta_fai, fai -> [meta_fasta_, fasta_file, fai] }.collect(),
         skip_tools.split(',').contains('baserecalibrator'),
         intervals_for_preprocessing,
     )
@@ -286,7 +289,7 @@ workflow SAREK {
             }
 
             // convert cram files
-            CRAM_TO_BAM(cram_variant_calling_status_tmp.cram, fasta.combine(fasta_fai).map { meta, fasta_, _meta_fai, fai -> [ meta, fasta_, fai ] }.collect())
+            CRAM_TO_BAM(cram_variant_calling_status_tmp.cram, fasta.combine(fasta_fai).map { meta, fasta_, _meta_fai, fai -> [meta, fasta_, fai] }.collect())
 
             // gather all bam files
             bam_variant_calling = CRAM_TO_BAM.out.bam
@@ -424,6 +427,7 @@ workflow SAREK {
             params.sentieon_dnascope_emit_mode,
             params.sentieon_dnascope_pcr_indel_model,
             sentieon_dnascope_model,
+            cnvkit_baits,
         )
 
         // TUMOR ONLY VARIANT CALLING
@@ -490,6 +494,8 @@ workflow SAREK {
             ascat_loci_rt,
             params.joint_mutect2,
             params.wes,
+            mutect2_intervals_and_num_intervals,
+            cnvkit_baits,
         )
 
         // QC on raw variant calls

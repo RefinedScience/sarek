@@ -6,6 +6,7 @@ include { BAM_JOINT_CALLING_GERMLINE_GATK                                       
 include { BAM_JOINT_CALLING_GERMLINE_SENTIEON                                          } from '../bam_joint_calling_germline_sentieon/main'
 include { BAM_VARIANT_CALLING_CNVKIT                                                   } from '../bam_variant_calling_cnvkit/main'
 include { BAM_VARIANT_CALLING_DEEPVARIANT                                              } from '../bam_variant_calling_deepvariant/main'
+include { BAM_VARIANT_CALLING_PARABRICKS_DEEPVARIANT                                   } from '../bam_variant_calling_parabricks_deepvariant/main'
 include { BAM_VARIANT_CALLING_FREEBAYES                                                } from '../bam_variant_calling_freebayes/main'
 include { BAM_VARIANT_CALLING_GERMLINE_MANTA                                           } from '../bam_variant_calling_germline_manta/main'
 include { BAM_VARIANT_CALLING_HAPLOTYPECALLER                                          } from '../bam_variant_calling_haplotypecaller/main'
@@ -25,7 +26,7 @@ workflow BAM_VARIANT_CALLING_GERMLINE_ALL {
     tools                             // Mandatory, list of tools to apply
     skip_tools                        // Mandatory, list of tools to skip
     bam                               // channel: [mandatory] meta, bam
-    cram                              // channel: [mandatory] meta, cram
+    cram                              // channel: [mandatory] meta, cram, crai
     bwa                               // channel: [mandatory] meta, bwa
     cnvkit_reference                  // channel: [optional] cnvkit reference
     dbsnp                             // channel: [mandatory] meta, dbsnp
@@ -51,16 +52,20 @@ workflow BAM_VARIANT_CALLING_GERMLINE_ALL {
     sentieon_dnascope_emit_mode       // channel: [mandatory] value channel with string
     sentieon_dnascope_pcr_indel_model // channel: [mandatory] value channel with string
     sentieon_dnascope_model           // channel: [mandatory] value channel with string
+    cnvkit_baits                      // channel: [mandatory] bait/probe BED for CNVkit (falls back to intervals_bed_combined)
 
     main:
     //TODO: Temporary until the if's can be removed and printing to terminal is prevented with "when" in the modules.config
-    gvcf_sentieon_dnascope     = channel.empty()
-    gvcf_sentieon_haplotyper   = channel.empty()
-    gvcf_tbi_sentieon_dnascope = channel.empty()
-    gvcf_tbi_sentieon_haplotyper = channel.empty()
+    gvcf_parabricks_haplotypecaller     = channel.empty()
+    gvcf_sentieon_dnascope              = channel.empty()
+    gvcf_sentieon_haplotyper            = channel.empty()
+    gvcf_tbi_parabricks_haplotypecaller = channel.empty()
+    gvcf_tbi_sentieon_dnascope          = channel.empty()
+    gvcf_tbi_sentieon_haplotyper        = channel.empty()
 
     out_indexcov                       = channel.empty()
     vcf_deepvariant                    = channel.empty()
+    vcf_parabricks_deepvariant         = channel.empty()
     vcf_freebayes                      = channel.empty()
     vcf_haplotypecaller                = channel.empty()
     vcf_manta                          = channel.empty()
@@ -71,6 +76,7 @@ workflow BAM_VARIANT_CALLING_GERMLINE_ALL {
     vcf_strelka                        = channel.empty()
     vcf_tiddit                         = channel.empty()
     tbi_deepvariant                    = channel.empty()
+    tbi_parabricks_deepvariant         = channel.empty()
     tbi_freebayes                      = channel.empty()
     tbi_haplotypecaller                = channel.empty()
     tbi_manta                          = channel.empty()
@@ -106,7 +112,7 @@ workflow BAM_VARIANT_CALLING_GERMLINE_ALL {
             bam.map{ meta, bam_, _bai -> [ meta, [], bam_ ] },
             fasta,
             fasta_fai,
-            intervals_bed_combined.map{_intervals -> _intervals ? [[id:_intervals[0].baseName], _intervals]: [[id:'no_intervals'], []]},
+            cnvkit_baits.map{_baits -> _baits ? [[id:_baits[0].baseName], _baits]: [[id:'no_intervals'], []]},
             params.cnvkit_reference ? cnvkit_reference.map{ reference -> [[id:reference[0].baseName], reference] } : [[:],[]]
         )
     }
@@ -123,6 +129,18 @@ workflow BAM_VARIANT_CALLING_GERMLINE_ALL {
 
         vcf_deepvariant = BAM_VARIANT_CALLING_DEEPVARIANT.out.vcf
         tbi_deepvariant = BAM_VARIANT_CALLING_DEEPVARIANT.out.tbi
+    }
+
+    // PARABRICKS DEEPVARIANT
+    if (tools && tools.split(',').contains('parabricks_deepvariant')) {
+        BAM_VARIANT_CALLING_PARABRICKS_DEEPVARIANT(
+            cram,
+            fasta,
+            intervals_bed_combined
+        )
+
+        vcf_parabricks_deepvariant = BAM_VARIANT_CALLING_PARABRICKS_DEEPVARIANT.out.vcf
+        tbi_parabricks_deepvariant = BAM_VARIANT_CALLING_PARABRICKS_DEEPVARIANT.out.tbi
     }
 
     // FREEBAYES
@@ -202,8 +220,10 @@ workflow BAM_VARIANT_CALLING_GERMLINE_ALL {
             intervals_bed_combined
         )
 
-        vcf_parabricks_haplotypecaller = BAM_VARIANT_CALLING_PARABRICKS_HAPLOTYPECALLER.out.vcf
-        tbi_parabricks_haplotypecaller = BAM_VARIANT_CALLING_PARABRICKS_HAPLOTYPECALLER.out.tbi
+        vcf_parabricks_haplotypecaller      = BAM_VARIANT_CALLING_PARABRICKS_HAPLOTYPECALLER.out.vcf
+        tbi_parabricks_haplotypecaller      = BAM_VARIANT_CALLING_PARABRICKS_HAPLOTYPECALLER.out.tbi
+        gvcf_parabricks_haplotypecaller     = BAM_VARIANT_CALLING_PARABRICKS_HAPLOTYPECALLER.out.gvcf
+        gvcf_tbi_parabricks_haplotypecaller = BAM_VARIANT_CALLING_PARABRICKS_HAPLOTYPECALLER.out.gvcf_tbi
     }
 
     // MANTA
@@ -375,6 +395,7 @@ workflow BAM_VARIANT_CALLING_GERMLINE_ALL {
 
     vcf_all = channel.empty().mix(
         vcf_deepvariant,
+        vcf_parabricks_deepvariant,
         vcf_freebayes,
         vcf_haplotypecaller,
         vcf_manta,
@@ -388,6 +409,7 @@ workflow BAM_VARIANT_CALLING_GERMLINE_ALL {
 
     tbi_all = channel.empty().mix(
         tbi_deepvariant,
+        tbi_parabricks_deepvariant,
         tbi_freebayes,
         tbi_haplotypecaller,
         tbi_manta,
@@ -400,13 +422,16 @@ workflow BAM_VARIANT_CALLING_GERMLINE_ALL {
     )
 
     emit:
+    gvcf_parabricks_haplotypecaller
     gvcf_sentieon_dnascope
     gvcf_sentieon_haplotyper
+    gvcf_tbi_parabricks_haplotypecaller
     gvcf_tbi_sentieon_dnascope
     gvcf_tbi_sentieon_haplotyper
     out_indexcov
     vcf_all
     vcf_deepvariant
+    vcf_parabricks_deepvariant
     vcf_freebayes
     vcf_haplotypecaller
     vcf_manta
@@ -418,6 +443,7 @@ workflow BAM_VARIANT_CALLING_GERMLINE_ALL {
     vcf_tiddit
     tbi_all
     tbi_deepvariant
+    tbi_parabricks_deepvariant
     tbi_freebayes
     tbi_haplotypecaller
     tbi_manta
